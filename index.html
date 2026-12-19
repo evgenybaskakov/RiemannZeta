@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Riemann Zeta Function Plotter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div>
+        <p class="eyebrow">Analytic continuation</p>
+        <h1>Riemann Zeta Function</h1>
+        <p class="lede">Plots of ζ(s) on vertical lines, the critical line, and the complex plane.</p>
+      </div>
+      <div class="formula" id="formulaBox">ζ(½ + it)</div>
+    </header>
+
+    <nav class="modes" id="modeNav" aria-label="Plot type">
+      <button type="button" data-mode="complex" class="active">Complex path</button>
+      <button type="button" data-mode="magnitude">Magnitude</button>
+      <button type="button" data-mode="reim">Real &amp; imaginary</button>
+      <button type="button" data-mode="hardy">Hardy Z(t)</button>
+      <button type="button" data-mode="domain">Domain coloring</button>
+      <button type="button" data-mode="re3d">3D real part</button>
+      <button type="button" data-mode="im3d">3D imaginary part</button>
+    </nav>
+
+    <main class="stage">
+      <section class="plot-wrap">
+        <canvas id="plot" aria-label="Riemann zeta plot"></canvas>
+        <div class="hud" id="hud">Move over the plot to inspect values.</div>
+        <div class="hint" id="hint">Drag to pan · scroll to zoom · double-click to reset</div>
+      </section>
+
+      <aside class="panel">
+        <div class="controls-2d" id="controls2d">
+          <label class="field">
+            <span>Real part σ</span>
+            <input id="sigma" type="number" step="any" value="0.5" />
+          </label>
+
+          <div class="presets">
+            <button type="button" data-sigma="0.5">σ = ½</button>
+            <button type="button" data-sigma="0.3">σ = 0.3</button>
+            <button type="button" data-sigma="0.7">σ = 0.7</button>
+            <button type="button" data-sigma="1">σ = 1</button>
+          </div>
+        </div>
+
+        <div class="fragment" id="fragment3d" hidden>
+          <p class="fragment-title">Complex plane fragment</p>
+          <label class="field">
+            <span>Minimum Re(s)</span>
+            <input id="sigMin" type="number" step="any" value="-3" />
+          </label>
+          <label class="field">
+            <span>Maximum Re(s)</span>
+            <input id="sigMax" type="number" step="any" value="3" />
+          </label>
+          <label class="field">
+            <span>Minimum Im(s)</span>
+            <input id="imMin" type="number" step="any" value="-25" />
+          </label>
+          <label class="field">
+            <span>Maximum Im(s)</span>
+            <input id="imMax" type="number" step="any" value="25" />
+          </label>
+        </div>
+
+        <div class="controls-2d" id="controlsT">
+          <label class="field">
+            <span>Minimum t</span>
+            <input id="tMin" type="number" step="any" value="0" />
+          </label>
+
+          <label class="field">
+            <span>Current t</span>
+            <div class="row">
+              <input id="tSlider" type="range" min="0" max="40" step="0.01" value="40" />
+              <output id="tSliderOut">40</output>
+            </div>
+          </label>
+
+          <label class="field">
+            <span>Maximum t</span>
+            <input id="tMax" type="number" step="any" value="40" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Steps</span>
+          <input id="steps" type="number" min="50" max="250000" step="1" value="2000" />
+        </label>
+
+        <p class="note compact-note" id="stepsNote">Type any real σ. Minimum t may be negative. Increase Steps for a smoother curve at large t.</p>
+
+        <div class="anim" id="animControls">
+          <button type="button" id="playBtn">Play</button>
+          <button type="button" id="resetAnimBtn">Restart</button>
+          <label class="field compact">
+            <span>Speed</span>
+            <input id="speed" type="range" min="0.2" max="4" step="0.1" value="1" />
+          </label>
+        </div>
+
+        <label class="check">
+          <input id="showZeros" type="checkbox" checked />
+          Mark known zeros on the critical line
+        </label>
+
+        <label class="check">
+          <input id="equalAspect" type="checkbox" checked />
+          Equal scale on the complex plane
+        </label>
+
+        <div class="readout" id="readout">
+          <div><span>s</span><strong id="sVal">0.5 + 0i</strong></div>
+          <div><span>ζ(s)</span><strong id="zVal">—</strong></div>
+          <div><span>|ζ(s)|</span><strong id="absVal">—</strong></div>
+        </div>
+
+        <p class="note" id="modeNote"></p>
+      </aside>
+    </main>
+  </div>
+
+  <script src="zeta.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
