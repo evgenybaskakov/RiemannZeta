@@ -200,7 +200,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 .fragment[hidden],
 .controls-2d[hidden],
-.anim[hidden] { display: none; }
+.anim[hidden],
+.check[hidden] { display: none; }
 
 .controls-2d {
   display: flex;

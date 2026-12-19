@@ -27,6 +27,8 @@
   const playBtn = document.getElementById("playBtn");
   const showZerosEl = document.getElementById("showZeros");
   const equalAspectEl = document.getElementById("equalAspect");
+  const logRadiusEl = document.getElementById("logRadius");
+  const logRadiusCheckEl = document.getElementById("logRadiusCheck");
 
   const state = {
     mode: "complex",
@@ -43,6 +45,7 @@
     speed: 1,
     showZeros: true,
     equalAspect: true,
+    logRadius: false,
     samples: [],
     view: null,
     symlog: false,
@@ -60,7 +63,7 @@
 
   const NOTES = {
     complex:
-      "Each point is ζ(σ + it) in the complex plane. When |ζ| spans many orders of magnitude, radius uses a log scale so values such as ζ(−19) ≈ 26.46 stay visible away from the origin. The blue marker is the t-minimum value. On the critical line σ = ½ the curve passes through the origin at the nontrivial zeros.",
+      "Each point is ζ(σ + it) in the complex plane. Turn on Log-radius scale when |ζ| spans many orders of magnitude, so values such as ζ(−19) ≈ 26.46 stay visible away from the origin. The blue marker is the t-minimum value. On the critical line σ = ½ the curve passes through the origin at the nontrivial zeros.",
     magnitude:
       "|ζ(σ + it)| against height t. A log scale is used when the magnitude spans many orders. Zeros appear as dips to zero when σ = ½.",
     reim:
@@ -200,7 +203,7 @@
 
   function updateScaleMode() {
     const wide = maxSampleAbs() > 80;
-    state.symlog = (state.mode === "complex" || state.mode === "reim") && wide;
+    state.symlog = state.mode === "complex" ? state.logRadius : state.mode === "reim" && wide;
     state.logMag = state.mode === "magnitude" && wide;
   }
 
@@ -1008,6 +1011,7 @@
     stepsEl.disabled = domain;
     sigmaEl.disabled = mode === "hardy";
     fragmentEl.hidden = !surface;
+    logRadiusCheckEl.hidden = mode !== "complex";
     controls2dEl.hidden = surface;
     controlsTEl.hidden = surface;
     animControlsEl.hidden = surface;
@@ -1166,6 +1170,13 @@
   });
   equalAspectEl.addEventListener("change", function () {
     state.equalAspect = equalAspectEl.checked;
+    if (state.mode === "complex") {
+      state.view = defaultView();
+      draw();
+    }
+  });
+  logRadiusEl.addEventListener("change", function () {
+    state.logRadius = logRadiusEl.checked;
     if (state.mode === "complex") {
       state.view = defaultView();
       draw();

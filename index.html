@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Riemann Zeta Function Plotter</title>
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body>
   <div class="app">
@@ -115,6 +115,11 @@
           Equal scale on the complex plane
         </label>
 
+        <label class="check" id="logRadiusCheck">
+          <input id="logRadius" type="checkbox" />
+          Log-radius scale
+        </label>
+
         <div class="readout" id="readout">
           <div><span>s</span><strong id="sVal">0.5 + 0i</strong></div>
           <div><span>ζ(s)</span><strong id="zVal">—</strong></div>
@@ -126,7 +131,7 @@
     </main>
   </div>
 
-  <script src="zeta.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="zeta.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
