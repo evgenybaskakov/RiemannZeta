@@ -45,6 +45,8 @@
     equalAspect: true,
     samples: [],
     view: null,
+    symlog: false,
+    logMag: false,
     domainImage: null,
     domainKey: "",
     surface: null,
@@ -58,11 +60,11 @@
 
   const NOTES = {
     complex:
-      "Each point is ζ(σ + it) in the complex plane. On the critical line σ = ½ the curve passes through the origin at the nontrivial zeros.",
+      "Each point is ζ(σ + it) in the complex plane. When |ζ| spans many orders of magnitude, radius uses a log scale so values such as ζ(−19) ≈ 26.46 stay visible away from the origin. The blue marker is the t-minimum value. On the critical line σ = ½ the curve passes through the origin at the nontrivial zeros.",
     magnitude:
-      "|ζ(σ + it)| against height t. Zeros appear as dips to zero when σ = ½.",
+      "|ζ(σ + it)| against height t. A log scale is used when the magnitude spans many orders. Zeros appear as dips to zero when σ = ½.",
     reim:
-      "Real and imaginary parts of ζ(σ + it). A zero occurs only when both curves cross zero together.",
+      "Real and imaginary parts of ζ(σ + it). A symmetric log scale is used when the values span many orders. A zero occurs only when both curves cross zero together.",
     hardy:
       "Hardy’s function Z(t) is real-valued and has the same zeros as ζ(½ + it). Sign changes mark the critical zeros.",
     domain:
@@ -188,13 +190,69 @@
     return { cx: cx, cy: cy, sx: sx, sy: sy };
   }
 
+  function maxSampleAbs() {
+    let maxAbs = 0;
+    finiteSamples(state.samples).forEach(function (p) {
+      if (p.abs > maxAbs) maxAbs = p.abs;
+    });
+    return maxAbs;
+  }
+
+  function updateScaleMode() {
+    const wide = maxSampleAbs() > 80;
+    state.symlog = (state.mode === "complex" || state.mode === "reim") && wide;
+    state.logMag = state.mode === "magnitude" && wide;
+  }
+
+  function symlog(v) {
+    if (!isFinite(v)) return v;
+    return Math.sign(v) * Math.log10(1 + Math.abs(v));
+  }
+
+  function symexp(u) {
+    if (!isFinite(u)) return u;
+    return Math.sign(u) * (Math.pow(10, Math.abs(u)) - 1);
+  }
+
+  function logRadius(x, y) {
+    const r = Math.hypot(x, y);
+    if (r < 1e-18) return { x: 0, y: 0 };
+    const rp = Math.log10(1 + r);
+    return { x: (x / r) * rp, y: (y / r) * rp };
+  }
+
+  function expRadius(x, y) {
+    const rp = Math.hypot(x, y);
+    if (rp < 1e-18) return { x: 0, y: 0 };
+    const r = Math.pow(10, rp) - 1;
+    return { x: (x / rp) * r, y: (y / rp) * r };
+  }
+
+  function toPlotCoords(x, y) {
+    if (state.mode === "complex" && state.symlog) return logRadius(x, y);
+    if (state.mode === "magnitude" && state.logMag) return { x: x, y: Math.log10(Math.max(y, 1e-18)) };
+    if (state.mode === "reim" && state.symlog) return { x: x, y: symlog(y) };
+    return { x: x, y: y };
+  }
+
+  function fromPlotCoords(x, y) {
+    if (state.mode === "complex" && state.symlog) return expRadius(x, y);
+    if (state.mode === "magnitude" && state.logMag) return { x: x, y: Math.pow(10, y) };
+    if (state.mode === "reim" && state.symlog) return { x: x, y: symexp(y) };
+    return { x: x, y: y };
+  }
+
   function defaultView() {
+    updateScaleMode();
     if (state.mode === "complex") {
-      const b = boundsOf(finiteSamples(state.samples), [function (p) { return { x: p.z.re, y: p.z.im }; }]);
-      b.minX = Math.min(b.minX, -0.4);
-      b.maxX = Math.max(b.maxX, 0.4);
-      b.minY = Math.min(b.minY, -0.4);
-      b.maxY = Math.max(b.maxY, 0.4);
+      const b = boundsOf(finiteSamples(state.samples), [function (p) {
+        return toPlotCoords(p.z.re, p.z.im);
+      }]);
+      const originPad = state.symlog ? 0.15 : 0.4;
+      b.minX = Math.min(b.minX, -originPad);
+      b.maxX = Math.max(b.maxX, originPad);
+      b.minY = Math.min(b.minY, -originPad);
+      b.maxY = Math.max(b.maxY, originPad);
       return fitView(b, 0.12, state.equalAspect);
     }
     if (state.mode === "domain") {
@@ -216,29 +274,33 @@
       return fitView({ minX: t0, maxX: t1, minY: -m, maxY: m }, 0.1, false);
     }
     if (state.mode === "magnitude") {
+      if (state.logMag) {
+        let minY = Infinity, maxY = -Infinity;
+        finiteSamples(state.samples).forEach(function (p) {
+          const y = Math.log10(Math.max(p.abs, 1e-18));
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        });
+        if (!isFinite(minY)) { minY = -1; maxY = 1; }
+        const pad = Math.max(0.15, (maxY - minY) * 0.12);
+        return fitView({ minX: state.tMin, maxX: state.tMax, minY: minY - pad, maxY: maxY + pad }, 0.1, false);
+      }
       let maxY = 0.5;
       finiteSamples(state.samples).forEach(function (p) { if (p.abs > maxY) maxY = p.abs; });
       return fitView({ minX: state.tMin, maxX: state.tMax, minY: 0, maxY: maxY * 1.12 }, 0.1, false);
     }
     let minY = Infinity, maxY = -Infinity;
     finiteSamples(state.samples).forEach(function (p) {
-      minY = Math.min(minY, p.z.re, p.z.im);
-      maxY = Math.max(maxY, p.z.re, p.z.im);
+      const a = toPlotCoords(0, p.z.re);
+      const b = toPlotCoords(0, p.z.im);
+      minY = Math.min(minY, a.y, b.y);
+      maxY = Math.max(maxY, a.y, b.y);
     });
-    const padY = Math.max(0.3, (maxY - minY) * 0.12);
+    const padY = Math.max(state.symlog ? 0.15 : 0.3, (maxY - minY) * 0.12);
     return fitView({ minX: state.tMin, maxX: state.tMax, minY: minY - padY, maxY: maxY + padY }, 0.1, false);
   }
 
-  function worldToScreen(x, y) {
-    const size = plotSize();
-    const v = state.view;
-    return {
-      x: size.w / 2 + (x - v.cx) * v.sx,
-      y: size.h / 2 - (y - v.cy) * v.sy,
-    };
-  }
-
-  function screenToWorld(x, y) {
+  function screenToPlot(x, y) {
     const size = plotSize();
     const v = state.view;
     return {
@@ -247,17 +309,142 @@
     };
   }
 
+  function worldToScreen(x, y) {
+    const size = plotSize();
+    const v = state.view;
+    const p = toPlotCoords(x, y);
+    return {
+      x: size.w / 2 + (p.x - v.cx) * v.sx,
+      y: size.h / 2 - (p.y - v.cy) * v.sy,
+    };
+  }
+
+  function screenToWorld(x, y) {
+    const p = screenToPlot(x, y);
+    return fromPlotCoords(p.x, p.y);
+  }
+
   function clear() {
     const size = plotSize();
     ctx.clearRect(0, 0, size.w, size.h);
   }
 
-  function drawAxesComplex() {
+  function decadeTicks(minV, maxV, axisScale) {
+    const ticks = [0];
+    const maxAbs = Math.max(Math.abs(minV), Math.abs(maxV), 1);
+    const kMax = Math.ceil(Math.log10(maxAbs));
+    const step = Math.max(1, Math.ceil(56 / Math.max(axisScale || 1, 1)));
+    for (let k = 0; k <= kMax; k += step) {
+      const v = Math.pow(10, k);
+      if (v <= maxV && v >= minV) ticks.push(v);
+      if (-v <= maxV && -v >= minV) ticks.push(-v);
+    }
+    return ticks;
+  }
+
+  function drawSymlogGrid(xLabel, yLabel, xIsLinear) {
+    const size = plotSize();
+    const p0 = screenToPlot(0, size.h);
+    const p1 = screenToPlot(size.w, 0);
+    const w0 = fromPlotCoords(p0.x, p0.y);
+    const w1 = fromPlotCoords(p1.x, p1.y);
+    const xTicks = xIsLinear ? null : decadeTicks(Math.min(w0.x, w1.x), Math.max(w0.x, w1.x), state.view.sx);
+    const yTicks = decadeTicks(Math.min(w0.y, w1.y), Math.max(w0.y, w1.y), state.view.sy).filter(function (y) {
+      return !(state.logMag && y <= 0);
+    });
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(244,233,255,0.08)";
+    ctx.fillStyle = "rgba(244,233,255,0.55)";
+    ctx.lineWidth = 1;
+    ctx.font = "11px sans-serif";
+
+    if (xIsLinear) {
+      const sx = niceStep(w1.x - w0.x);
+      for (let x = Math.ceil(w0.x / sx) * sx; x <= w1.x; x += sx) {
+        const p = worldToScreen(x, 0);
+        ctx.beginPath();
+        ctx.moveTo(p.x, 0);
+        ctx.lineTo(p.x, size.h);
+        ctx.stroke();
+        ctx.fillText(fmt(x, 2), p.x + 4, size.h - 8);
+      }
+    } else {
+      xTicks.forEach(function (x) {
+        const p = worldToScreen(x, 0);
+        ctx.beginPath();
+        ctx.moveTo(p.x, 0);
+        ctx.lineTo(p.x, size.h);
+        ctx.stroke();
+        ctx.fillText(fmt(x, 2), p.x + 4, size.h - 8);
+      });
+    }
+    yTicks.forEach(function (y) {
+      const p = worldToScreen(xIsLinear ? w0.x : 0, y);
+      ctx.beginPath();
+      ctx.moveTo(0, p.y);
+      ctx.lineTo(size.w, p.y);
+      ctx.stroke();
+      ctx.fillText(fmt(y, 2), 8, p.y - 4);
+    });
+
+    const origin = worldToScreen(0, 0);
+    ctx.strokeStyle = "rgba(244,233,255,0.45)";
+    ctx.beginPath();
+    ctx.moveTo(0, origin.y);
+    ctx.lineTo(size.w, origin.y);
+    ctx.moveTo(origin.x, 0);
+    ctx.lineTo(origin.x, size.h);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(244,233,255,0.75)";
+    ctx.fillText(xLabel, size.w - 78, origin.y - 8);
+    ctx.fillText(yLabel, origin.x + 8, 16);
+    ctx.restore();
+  }
+
+  function drawLogRadiusGrid() {
     const size = plotSize();
     const o = worldToScreen(0, 0);
+    const corners = [
+      screenToWorld(0, 0),
+      screenToWorld(size.w, 0),
+      screenToWorld(0, size.h),
+      screenToWorld(size.w, size.h),
+    ];
+    let maxR = 1;
+    corners.forEach(function (p) {
+      maxR = Math.max(maxR, Math.hypot(p.x, p.y));
+    });
+    const kMax = Math.ceil(Math.log10(maxR));
+
     ctx.save();
-    ctx.strokeStyle = "rgba(244,233,255,0.55)";
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(244,233,255,0.12)";
+    ctx.fillStyle = "rgba(244,233,255,0.55)";
+    ctx.lineWidth = 1;
+    ctx.font = "11px sans-serif";
+    let lastLabelR = -Infinity;
+    for (let k = 0; k <= kMax; k++) {
+      const r = Math.pow(10, k);
+      const edge = worldToScreen(r, 0);
+      const radius = Math.hypot(edge.x - o.x, edge.y - o.y);
+      if (radius < 10) continue;
+      ctx.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const ang = (i / 72) * Math.PI * 2;
+        const p = worldToScreen(r * Math.cos(ang), r * Math.sin(ang));
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+      if (radius - lastLabelR >= 48) {
+        const top = worldToScreen(0, r);
+        ctx.fillText("|ζ|=" + fmt(r, 0), top.x + 6, top.y + 12);
+        lastLabelR = radius;
+      }
+    }
+
+    ctx.strokeStyle = "rgba(244,233,255,0.45)";
     ctx.beginPath();
     ctx.moveTo(0, o.y);
     ctx.lineTo(size.w, o.y);
@@ -265,15 +452,40 @@
     ctx.lineTo(o.x, size.h);
     ctx.stroke();
 
-    ctx.fillStyle = "rgba(244,233,255,0.7)";
-    ctx.font = "12px sans-serif";
-    ctx.fillText("Re ζ", size.w - 42, o.y - 8);
-    ctx.fillText("Im ζ", o.x + 8, 16);
+    ctx.fillStyle = "rgba(244,233,255,0.75)";
+    ctx.fillText("Re ζ, log |ζ|", size.w - 92, o.y - 8);
+    ctx.fillText("Im ζ, log |ζ|", o.x + 8, 16);
+    ctx.restore();
+  }
 
+  function drawAxesComplex() {
+    if (state.symlog) drawLogRadiusGrid();
+    else drawGridCartesian("Re ζ", "Im ζ");
+    const o = worldToScreen(0, 0);
+    ctx.save();
     ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(o.x, o.y, 4.5, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  function markPathStart(samples, pointOf) {
+    if (!samples.length) return;
+    const first = samples[0];
+    const pt = pointOf(first);
+    if (!isFinite(pt.x) || !isFinite(pt.y)) return;
+    const p = worldToScreen(pt.x, pt.y);
+    ctx.save();
+    ctx.fillStyle = "#9ad7ff";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(244,233,255,0.92)";
+    ctx.font = "12px sans-serif";
+    const label = "t = " + fmt(first.t, 2) + "   ζ = " + fmtComplex(first.z);
+    ctx.fillText(label, Math.min(p.x + 8, plotSize().w - 210), Math.max(18, p.y - 14));
     ctx.restore();
   }
 
@@ -390,6 +602,7 @@
     ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+    markPathStart(samples, function (s) { return { x: s.z.re, y: s.z.im }; });
   }
 
   function drawPolyline(points, color, width) {
@@ -431,14 +644,17 @@
   }
 
   function drawMagnitude() {
-    drawGridCartesian("t", "|ζ|");
+    if (state.logMag) drawSymlogGrid("t", "|ζ|, log", true);
+    else drawGridCartesian("t", "|ζ|");
     markZeroLines();
     const samples = visibleSamples();
     drawPolyline(samples.map(function (p) { return { x: p.t, y: p.abs }; }), "#ffb38a", 2.2);
+    markPathStart(samples, function (s) { return { x: s.t, y: s.abs }; });
   }
 
   function drawReIm() {
-    drawGridCartesian("t", "value");
+    if (state.symlog) drawSymlogGrid("t", "symlog", true);
+    else drawGridCartesian("t", "value");
     markZeroLines();
     const samples = visibleSamples();
     drawPolyline(samples.map(function (p) { return { x: p.t, y: p.z.re }; }), "#ff7d9a", 2.1);
@@ -450,6 +666,7 @@
     ctx.fillStyle = "#9ad7ff";
     ctx.fillText("Im ζ", 64, 36);
     ctx.restore();
+    markPathStart(samples, function (s) { return { x: s.t, y: s.z.re }; });
   }
 
   function drawHardy() {
@@ -769,6 +986,7 @@
 
   function recompute(resetView) {
     samplePath();
+    updateScaleMode();
     if (resetView || !state.view) state.view = defaultView();
     if (state.mode === "domain") state.domainImage = null;
     if (is3d()) state.surface = null;
@@ -1025,11 +1243,11 @@
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    const before = screenToWorld(x, y);
+    const before = screenToPlot(x, y);
     const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
     state.view.sx *= factor;
     state.view.sy *= factor;
-    const after = screenToWorld(x, y);
+    const after = screenToPlot(x, y);
     state.view.cx += before.x - after.x;
     state.view.cy += before.y - after.y;
     if (state.mode === "domain") state.domainImage = null;

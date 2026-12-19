@@ -26,6 +26,20 @@
   function csin(z) {
     return C(Math.sin(z.re) * Math.cosh(z.im), Math.cos(z.re) * Math.sinh(z.im));
   }
+
+  function sinPi(x) {
+    // sin(πx) with integer reduction so sin(πn) is exactly 0.
+    const n = Math.round(x);
+    const r = x - n;
+    const sign = Math.abs(n) % 2 === 0 ? 1 : -1;
+    return sign * Math.sin(Math.PI * r);
+  }
+
+  function isTrivialZero(s) {
+    if (Math.abs(s.im) > 1e-14 || s.re >= 0) return false;
+    const n = Math.round(s.re);
+    return Math.abs(s.re - n) < 1e-12 && n % 2 === 0;
+  }
   function nPow(n, w) {
     return cexp(cscale(w, Math.log(n)));
   }
@@ -162,7 +176,9 @@
     // ζ(s) = 2^s π^{s−1} sin(πs/2) Γ(1−s) ζ(1−s)
     const twoS = nPow(2, s);
     const piSm1 = nPow(Math.PI, C(s.re - 1, s.im));
-    const sinTerm = csin(C((Math.PI * s.re) / 2, (Math.PI * s.im) / 2));
+    const sinTerm = Math.abs(s.im) < 1e-15
+      ? C(sinPi(s.re / 2), 0)
+      : csin(C((Math.PI * s.re) / 2, (Math.PI * s.im) / 2));
     const g = cgamma(C(1 - s.re, -s.im));
     const nm = chooseNM(C(1 - s.re, -s.im));
     const z = zetaEM(C(1 - s.re, -s.im), nm.N, nm.M);
@@ -173,6 +189,7 @@
     if (!s || !isFinite(s.re) || !isFinite(s.im)) return C(NaN, NaN);
     if (Math.hypot(s.re - 1, s.im) < 1e-14) return C(Infinity, 0);
     if (Math.hypot(s.re, s.im) < 1e-14) return C(-0.5, 0);
+    if (isTrivialZero(s)) return C(0, 0);
 
     // ζ(σ − it) = conjugate ζ(σ + it) for real σ.
     if (s.im < 0) {
