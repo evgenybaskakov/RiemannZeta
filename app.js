@@ -485,10 +485,6 @@
     ctx.beginPath();
     ctx.arc(p.x, p.y, 4.4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(244,233,255,0.92)";
-    ctx.font = "12px sans-serif";
-    const label = "t = " + fmt(first.t, 2) + "   ζ = " + fmtComplex(first.z);
-    ctx.fillText(label, Math.min(p.x + 8, plotSize().w - 210), Math.max(18, p.y - 14));
     ctx.restore();
   }
 
